@@ -51,7 +51,7 @@ Examples:
   score-compose generate
 
   # Provide overrides when one score file is provided
-  score-compose generate score.yaml --override-file=./overrides.score.yaml --override-property=metadata.key=value
+  score-compose generate score.yaml --overrides-file=./overrides.score.yaml --override-property=metadata.key=value
 
   # Publish a port exposed by a workload for local testing
   score-compose generate score.yaml --publish 8080:my-workload:80
@@ -65,7 +65,7 @@ Flags:
   -h, --help[=true|false]               help for generate
   -i, --image string                    An optional container image to use for any container with image == '.'
   -o, --output string                   The output file to write the composed compose file to (default "compose.yaml")
-      --override-property stringArray   An optional set of path=key overrides to set or remove
+      --override-property stringArray   An optional set of path=value overrides to set or remove
       --overrides-file string           An optional file of Score overrides to merge in
   -p, --publish stringArray             An optional set of HOST_PORT:<ref>:CONTAINER_PORT to publish on the host system.
 

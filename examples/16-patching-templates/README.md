@@ -55,7 +55,7 @@ And finally, in [patch-3.tpl](./patch-3.tpl), we exposed a debugging port from t
 
 ```
 - op: set
-  patch: services.hello-world-hello.ports
+  path: services.hello-world-hello.ports
   value:
   - target: 9999
     published: 9999

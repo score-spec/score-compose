@@ -104,7 +104,7 @@ the new provisioners will take precedence.
 To adjust the way the compose project is generated, or perform post processing actions, you can use the --patch-templates
 flag to provide one or more template files by uri. Each template file is stored in the project and then evaluated as a 
 Golang text/template and should output a yaml/json encoded array of patches. Each patch is an object with required 'op' 
-(set or delete), 'patch' (a dot-separated json path), a 'value' if the 'op' == 'set', and an optional 'description' for 
+(set or delete), 'path' (a dot-separated json path), a 'value' if the 'op' == 'set', and an optional 'description' for 
 showing in the logs. The template has access to '.Compose' and '.Workloads'.
 `,
 	Example: `
