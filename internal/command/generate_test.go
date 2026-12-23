@@ -16,6 +16,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1682,4 +1683,102 @@ services:
     privileged: true
     read_only: true
 `)
+}
+
+func TestGenerateReadyHealthy(t *testing.T) {
+	const scoreFile = `
+apiVersion: score.dev/v1b1
+metadata:
+  name: example
+containers:
+  app:
+    image: busybox
+  gate:
+    image: busybox
+    readinessProbe:
+      %s
+    before:
+      worker: {ready: healthy}
+  worker:
+    image: busybox
+`
+	const httpGetProbe = `httpGet: {path: /ready, port: 8080}`
+
+	for _, tc := range []struct {
+		name          string
+		probe         string
+		patchTemplate string
+		expectedError string
+	}{
+		{name: "exec probe", probe: `exec: {command: ["true"]}`},
+		{
+			name:          "httpGet probe",
+			probe:         httpGetProbe,
+			expectedError: "service 'example-worker' waits for 'example-gate' with ready 'healthy', but 'example-gate' has no healthcheck",
+		},
+		{
+			name:          "exec probe with a healthcheck disabled by a patch template",
+			probe:         `exec: {command: ["true"]}`,
+			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck.disable", "value": true}]`,
+			expectedError: "ready 'healthy'",
+		},
+		{
+			name:          "httpGet probe with a healthcheck from a patch template",
+			probe:         httpGetProbe,
+			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck", "value": {"test": ["CMD", "true"]}}]`,
+		},
+		{
+			name:          "exec probe with the healthcheck test deleted by a patch template",
+			probe:         `exec: {command: ["true"]}`,
+			patchTemplate: `[{"op": "delete", "path": "services.example-gate.healthcheck.test"}]`,
+			expectedError: "ready 'healthy'",
+		},
+		{
+			name:          "exec probe with the healthcheck test set to NONE by a patch template",
+			probe:         `exec: {command: ["true"]}`,
+			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck.test", "value": ["NONE"]}]`,
+			expectedError: "ready 'healthy'",
+		},
+		{
+			name:  "httpGet probe with the waiting service renamed by a patch template",
+			probe: httpGetProbe,
+			patchTemplate: `[
+{"op": "set", "path": "services.example-worker-v2", "value": {{ toRawJson (index .Compose.services "example-worker") }}},
+{"op": "delete", "path": "services.example-worker"}
+]`,
+			expectedError: "ready 'healthy'",
+		},
+		{
+			name:  "a dependency on a service added by a patch template",
+			probe: `exec: {command: ["true"]}`,
+			patchTemplate: `[
+{"op": "set", "path": "services.cache", "value": {"image": "busybox"}},
+{"op": "set", "path": "services.example-worker.depends_on.cache", "value": {"condition": "service_healthy", "required": true}}
+]`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			td := changeToTempDir(t)
+			initArgs := []string{"init"}
+			if tc.patchTemplate != "" {
+				require.NoError(t, os.WriteFile(filepath.Join(td, "patch.template"), []byte(tc.patchTemplate), 0644))
+				initArgs = append(initArgs, "--patch-templates", "patch.template")
+			}
+			_, _, err := executeAndResetCommand(context.Background(), rootCmd, initArgs)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(filepath.Join(td, "score.yaml"), []byte(fmt.Sprintf(scoreFile, tc.probe)), 0644))
+
+			_, _, err = executeAndResetCommand(context.Background(), rootCmd, []string{"generate", "score.yaml"})
+
+			if tc.expectedError != "" {
+				assert.ErrorContains(t, err, tc.expectedError)
+				return
+			}
+			require.NoError(t, err)
+			raw, err := os.ReadFile(filepath.Join(td, "compose.yaml"))
+			require.NoError(t, err)
+			assert.Contains(t, string(raw), "condition: service_healthy")
+			assert.Contains(t, string(raw), "healthcheck:")
+		})
+	}
 }
