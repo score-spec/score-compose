@@ -20,7 +20,7 @@
 | Feature                                                                      | Support | Impact                                                                                                                                                                                                                                                                                                                                              |
 |------------------------------------------------------------------------------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `containers.*.resources.limits` / `containers.*.resources.requests`          | none    | **Limits will be validated but ignored.** While the compose specification has some support for this, it is requires particular Docker versions that cannot be relied on. *This should have no impact on Workload execution*.                                                                                                                        |
-| `containers.*.livenessProbe.httpGet` / `containers.*.readinessProbe.httpGet` | none    | **Probes will be validated but ignored.** The Score specification details both command execution and HTTP probes, but the compose specification only supports direct command execution. We cannot convert between the two reliably, so the `exec` mode is ignored *This should have no impact on Workload execution*. Tracked in [#86](https://github.com/score-spec/score-compose/issues/86). |
+| `containers.*.livenessProbe.httpGet` / `containers.*.readinessProbe.httpGet` | none    | **Probes will be validated but ignored.** The Score specification details both command execution and HTTP probes, but the compose specification only supports direct command execution. We cannot convert between the two reliably, so the `httpGet` mode is ignored *This should have no impact on Workload execution*. Tracked in [#86](https://github.com/score-spec/score-compose/issues/86). |
 
 ## Resource support
 
@@ -92,7 +92,7 @@ the new provisioners will take precedence.
 To adjust the way the compose project is generated, or perform post processing actions, you can use the --patch-templates
 flag to provide one or more template files by uri. Each template file is stored in the project and then evaluated as a 
 Golang text/template and should output a yaml/json encoded array of patches. Each patch is an object with required 'op' 
-(set or delete), 'patch' (a dot-separated json path), a 'value' if the 'op' == 'set', and an optional 'description' for 
+(set or delete), 'path' (a dot-separated json path), a 'value' if the 'op' == 'set', and an optional 'description' for 
 showing in the logs.
 
 Usage:
@@ -161,7 +161,7 @@ Examples:
   score-compose generate
 
   # Provide overrides when one score file is provided
-  score-compose generate score.yaml --override-file=./overrides.score.yaml --override-property=metadata.key=value
+  score-compose generate score.yaml --overrides-file=./overrides.score.yaml --override-property=metadata.key=value
 
   # Publish a port exposed by a workload for local testing
   score-compose generate score.yaml --publish 8080:my-workload:80
@@ -175,7 +175,7 @@ Flags:
   -h, --help                            help for generate
   -i, --image string                    An optional container image to use for any container with image == '.'
   -o, --output string                   The output file to write the composed compose file to (default "compose.yaml")
-      --override-property stringArray   An optional set of path=key overrides to set or remove
+      --override-property stringArray   An optional set of path=value overrides to set or remove
       --overrides-file string           An optional file of Score overrides to merge in
   -p, --publish stringArray             An optional set of HOST_PORT:<ref>:CONTAINER_PORT to publish on the host system.
 

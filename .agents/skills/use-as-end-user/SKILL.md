@@ -126,7 +126,7 @@ score-compose generate score.yaml --override-property 'containers.web.variables.
 score-compose generate score.yaml --override-property 'resources.thing='   # remove a key
 ```
 
-Note the flag is `--overrides-file` (plural), even though the help text example spells it `--override-file`. Both override flags require **exactly one** Score file on the command line.
+Note the flag is `--overrides-file` (plural). Both override flags require **exactly one** Score file on the command line.
 
 For things Score cannot express (extra ports, profiles, `privileged`), layer another Compose file at run time:
 
@@ -161,7 +161,7 @@ Drop a `*.provisioners.yaml` file into `.score-compose/`, or install one with `i
 ## What is not supported
 
 - `containers.*.resources.limits/requests`: validated, then ignored.
-- `containers.*.livenessProbe/readinessProbe` with `httpGet`: validated, then ignored. `exec` probes are not converted either.
+- `containers.*.livenessProbe/readinessProbe` with `httpGet`: validated, then ignored.
 - `files[*].mode`: not supported yet.
 
 These do not change whether the workload runs, but behaviour can differ from a real cluster.

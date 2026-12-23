@@ -155,7 +155,7 @@ file via a URL and installs it with the highest priority.
 For example, when running the following, the provisioners file B will be matched before A because B was installed after A:
 
 ```
-score-compose init --provisioners https://example.com/provisioner-A.yaml --provisionerss https://example.com/provisioner-B.yaml
+score-compose init --provisioners https://example.com/provisioner-A.yaml --provisioners https://example.com/provisioner-B.yaml
 ```
 
 The provisioners can be loaded from the following kinds of urls:
