@@ -1702,25 +1702,29 @@ containers:
   worker:
     image: busybox
 `
-	const httpGetProbe = `httpGet: {path: /ready, port: 8080}`
+	const (
+		httpGetProbe  = `httpGet: {path: /ready, port: 8080}`
+		noHealthcheck = "has no enabled healthcheck test"
+	)
 
 	for _, tc := range []struct {
-		name          string
-		probe         string
-		patchTemplate string
-		expectedError string
+		name           string
+		probe          string
+		patchTemplate  string
+		expectedError  string
+		expectedOutput []string
 	}{
 		{name: "exec probe", probe: `exec: {command: ["true"]}`},
 		{
 			name:          "httpGet probe",
 			probe:         httpGetProbe,
-			expectedError: "service 'example-worker' waits for 'example-gate' with ready 'healthy', but 'example-gate' has no healthcheck",
+			expectedError: "service 'example-worker' waits for 'example-gate' with ready 'healthy', but the generated service 'example-gate' " + noHealthcheck,
 		},
 		{
 			name:          "exec probe with a healthcheck disabled by a patch template",
 			probe:         `exec: {command: ["true"]}`,
 			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck.disable", "value": true}]`,
-			expectedError: "ready 'healthy'",
+			expectedError: noHealthcheck,
 		},
 		{
 			name:          "httpGet probe with a healthcheck from a patch template",
@@ -1734,18 +1738,19 @@ containers:
 {"op": "set", "path": "services.example-gate.healthcheck.disable", "value": true},
 {"op": "set", "path": "services.example-worker.depends_on.example-gate.required", "value": false}
 ]`,
+			expectedOutput: []string{"disable: true", "required: false"},
 		},
 		{
 			name:          "exec probe with the healthcheck test deleted by a patch template",
 			probe:         `exec: {command: ["true"]}`,
 			patchTemplate: `[{"op": "delete", "path": "services.example-gate.healthcheck.test"}]`,
-			expectedError: "ready 'healthy'",
+			expectedError: noHealthcheck,
 		},
 		{
 			name:          "exec probe with the healthcheck test set to NONE by a patch template",
 			probe:         `exec: {command: ["true"]}`,
 			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck.test", "value": ["NONE"]}]`,
-			expectedError: "ready 'healthy'",
+			expectedError: noHealthcheck,
 		},
 		{
 			name:  "httpGet probe with the waiting service renamed by a patch template",
@@ -1754,7 +1759,7 @@ containers:
 {"op": "set", "path": "services.example-worker-v2", "value": {{ toRawJson (index .Compose.services "example-worker") }}},
 {"op": "delete", "path": "services.example-worker"}
 ]`,
-			expectedError: "ready 'healthy'",
+			expectedError: "service 'example-worker-v2' waits for 'example-gate'",
 		},
 		{
 			name:  "a dependency on a service added by a patch template",
@@ -1763,6 +1768,7 @@ containers:
 {"op": "set", "path": "services.cache", "value": {"image": "busybox"}},
 {"op": "set", "path": "services.example-worker.depends_on.cache", "value": {"condition": "service_healthy", "required": true}}
 ]`,
+			expectedOutput: []string{"cache:\n        condition: service_healthy"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1772,11 +1778,11 @@ containers:
 				require.NoError(t, os.WriteFile(filepath.Join(td, "patch.template"), []byte(tc.patchTemplate), 0644))
 				initArgs = append(initArgs, "--patch-templates", "patch.template")
 			}
-			_, _, err := executeAndResetCommand(context.Background(), rootCmd, initArgs)
+			_, _, err := executeAndResetCommand(t.Context(), rootCmd, initArgs)
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(filepath.Join(td, "score.yaml"), []byte(fmt.Sprintf(scoreFile, tc.probe)), 0644))
 
-			_, _, err = executeAndResetCommand(context.Background(), rootCmd, []string{"generate", "score.yaml"})
+			_, _, err = executeAndResetCommand(t.Context(), rootCmd, []string{"generate", "score.yaml"})
 
 			if tc.expectedError != "" {
 				assert.ErrorContains(t, err, tc.expectedError)
@@ -1787,6 +1793,9 @@ containers:
 			require.NoError(t, err)
 			assert.Contains(t, string(raw), "condition: service_healthy")
 			assert.Contains(t, string(raw), "healthcheck:")
+			for _, expected := range tc.expectedOutput {
+				assert.Contains(t, string(raw), expected)
+			}
 		})
 	}
 }

@@ -40,6 +40,9 @@ import (
 	"github.com/score-spec/score-compose/internal/util"
 )
 
+// WorkloadNameAnnotation holds a service's workload name.
+const WorkloadNameAnnotation = "compose.score.dev/workload-name"
+
 // ConvertSpec converts SCORE specification into docker-compose configuration.
 func ConvertSpec(state *project.State, spec *score.Workload) (*compose.Project, error) {
 	workloadName, ok := spec.Metadata["name"].(string)
@@ -270,7 +273,7 @@ func buildWorkloadAnnotations(name string, spec *score.Workload) map[string]stri
 	} else {
 		out = make(map[string]string, 1)
 	}
-	out["compose.score.dev/workload-name"] = name
+	out[WorkloadNameAnnotation] = name
 	return out
 }
 

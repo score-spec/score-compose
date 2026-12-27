@@ -547,25 +547,23 @@ func parseAndApplyOverrideProperty(entry string, flagName string, spec map[strin
 	}
 }
 
-// checkHealthyDependencies fails when a container waits for another container of its workload to be healthy
-// and that one has no healthcheck. It reads the project after the patch templates, which may rename services.
-// Optional dependencies are skipped, as Compose only warns about them.
+// checkHealthyDependencies fails when a required service_healthy dependency within a workload has no enabled
+// healthcheck test. It runs after the patch templates, which can rename services or change their healthchecks.
 func checkHealthyDependencies(composeProject *types.Project) error {
-	const workloadAnnotation = "compose.score.dev/workload-name"
 	for _, serviceName := range slices.Sorted(maps.Keys(composeProject.Services)) {
 		service := composeProject.Services[serviceName]
-		workloadName := service.Annotations[workloadAnnotation]
+		workloadName := service.Annotations[compose.WorkloadNameAnnotation]
 		if workloadName == "" {
 			continue
 		}
 		for _, targetName := range slices.Sorted(maps.Keys(service.DependsOn)) {
 			target := composeProject.Services[targetName]
 			dependency := service.DependsOn[targetName]
-			if dependency.Condition != types.ServiceConditionHealthy || !dependency.Required || target.Annotations[workloadAnnotation] != workloadName {
+			if dependency.Condition != types.ServiceConditionHealthy || !dependency.Required || target.Annotations[compose.WorkloadNameAnnotation] != workloadName {
 				continue
 			}
 			if hc := target.HealthCheck; hc == nil || hc.Disable || len(hc.Test) == 0 || hc.Test[0] == "NONE" {
-				return fmt.Errorf("workload '%s': service '%s' waits for '%s' with ready '%s', but '%s' has no healthcheck",
+				return fmt.Errorf("workload '%s': service '%s' waits for '%s' with ready '%s', but the generated service '%s' has no enabled healthcheck test, please provide one with an exec readinessProbe or a patch template",
 					workloadName, serviceName, targetName, score.ReadyHealthy, targetName)
 			}
 		}
