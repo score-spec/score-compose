@@ -1728,6 +1728,14 @@ containers:
 			patchTemplate: `[{"op": "set", "path": "services.example-gate.healthcheck", "value": {"test": ["CMD", "true"]}}]`,
 		},
 		{
+			name:  "exec probe with a disabled healthcheck and a dependency made optional",
+			probe: `exec: {command: ["true"]}`,
+			patchTemplate: `[
+{"op": "set", "path": "services.example-gate.healthcheck.disable", "value": true},
+{"op": "set", "path": "services.example-worker.depends_on.example-gate.required", "value": false}
+]`,
+		},
+		{
 			name:          "exec probe with the healthcheck test deleted by a patch template",
 			probe:         `exec: {command: ["true"]}`,
 			patchTemplate: `[{"op": "delete", "path": "services.example-gate.healthcheck.test"}]`,

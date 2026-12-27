@@ -549,6 +549,7 @@ func parseAndApplyOverrideProperty(entry string, flagName string, spec map[strin
 
 // checkHealthyDependencies fails when a container waits for another container of its workload to be healthy
 // and that one has no healthcheck. It reads the project after the patch templates, which may rename services.
+// Optional dependencies are skipped, as Compose only warns about them.
 func checkHealthyDependencies(composeProject *types.Project) error {
 	const workloadAnnotation = "compose.score.dev/workload-name"
 	for _, serviceName := range slices.Sorted(maps.Keys(composeProject.Services)) {
@@ -559,7 +560,8 @@ func checkHealthyDependencies(composeProject *types.Project) error {
 		}
 		for _, targetName := range slices.Sorted(maps.Keys(service.DependsOn)) {
 			target := composeProject.Services[targetName]
-			if service.DependsOn[targetName].Condition != types.ServiceConditionHealthy || target.Annotations[workloadAnnotation] != workloadName {
+			dependency := service.DependsOn[targetName]
+			if dependency.Condition != types.ServiceConditionHealthy || !dependency.Required || target.Annotations[workloadAnnotation] != workloadName {
 				continue
 			}
 			if hc := target.HealthCheck; hc == nil || hc.Disable || len(hc.Test) == 0 || hc.Test[0] == "NONE" {
