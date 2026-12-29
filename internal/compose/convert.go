@@ -170,7 +170,9 @@ func ConvertSpec(state *project.State, spec *score.Workload) (*compose.Project, 
 			} else if hc != nil {
 				svc.HealthCheck = hc
 			}
-		} else if cSpec.LivenessProbe != nil {
+		}
+		// An httpGet readiness probe gives no healthcheck, so try the liveness probe.
+		if svc.HealthCheck == nil && cSpec.LivenessProbe != nil {
 			if hc, err := convertProbeToExec(cSpec.LivenessProbe); err != nil {
 				return nil, fmt.Errorf("containers.%s.livenessProbe: %w", containerName, err)
 			} else if hc != nil {

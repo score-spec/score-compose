@@ -149,6 +149,88 @@ func TestScoreConvert(t *testing.T) {
 			},
 		},
 		{
+			Name: "Should use livenessProbe when readinessProbe is httpGet",
+			Source: &score.Workload{
+				Metadata: score.WorkloadMetadata{
+					"name": "test",
+				},
+				Containers: score.WorkloadContainers{
+					"backend": score.Container{
+						Image: "busybox",
+						ReadinessProbe: &score.ContainerProbe{
+							HttpGet: &score.HttpProbe{Path: "/ready", Port: 8080},
+						},
+						LivenessProbe: &score.ContainerProbe{
+							Exec: &score.ExecProbe{Command: []string{"true"}},
+						},
+					},
+				},
+			},
+			Project: &compose.Project{
+				Services: compose.Services{
+					"test-backend": {
+						Name: "test-backend",
+						ContainerSpec: compose.ContainerSpec{
+							Annotations: map[string]string{
+								"compose.score.dev/workload-name": "test",
+							},
+							Hostname:    "test",
+							Image:       "busybox",
+							Environment: compose.MappingWithEquals{},
+						},
+						WorkloadSpec: compose.WorkloadSpec{
+							HealthCheck: &compose.HealthCheckConfig{
+								Test:     compose.HealthCheckTest{"CMD", "true"},
+								Interval: util.Ref(compose.Duration(5 * time.Second)),
+								Timeout:  util.Ref(compose.Duration(5 * time.Second)),
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "Should prefer readinessProbe when both probes are exec",
+			Source: &score.Workload{
+				Metadata: score.WorkloadMetadata{
+					"name": "test",
+				},
+				Containers: score.WorkloadContainers{
+					"backend": score.Container{
+						Image: "busybox",
+						ReadinessProbe: &score.ContainerProbe{
+							Exec: &score.ExecProbe{Command: []string{"cat", "/ready"}},
+						},
+						LivenessProbe: &score.ContainerProbe{
+							Exec: &score.ExecProbe{Command: []string{"cat", "/live"}},
+						},
+					},
+				},
+			},
+			Project: &compose.Project{
+				Services: compose.Services{
+					"test-backend": {
+						Name: "test-backend",
+						ContainerSpec: compose.ContainerSpec{
+							Annotations: map[string]string{
+								"compose.score.dev/workload-name": "test",
+							},
+							Hostname:    "test",
+							Image:       "busybox",
+							Environment: compose.MappingWithEquals{},
+						},
+						WorkloadSpec: compose.WorkloadSpec{
+							HealthCheck: &compose.HealthCheckConfig{
+								Test:     compose.HealthCheckTest{"CMD", "cat", "/ready"},
+								Interval: util.Ref(compose.Duration(5 * time.Second)),
+								Timeout:  util.Ref(compose.Duration(5 * time.Second)),
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			Name: "Should convert all resources references",
 			Source: &score.Workload{
 				Metadata: score.WorkloadMetadata{
