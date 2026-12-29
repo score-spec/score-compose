@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -318,6 +319,10 @@ arguments.
 			}
 		}
 
+		if err := checkHealthyDependencies(superProject); err != nil {
+			return err
+		}
+
 		if v, err := cmd.Flags().GetStringArray(generateCmdPublishFlag); err != nil {
 			return fmt.Errorf("failed to read publish property: %w", err)
 		} else {
@@ -540,6 +545,30 @@ func parseAndApplyOverrideProperty(entry string, flagName string, spec map[strin
 		}
 		return after, nil
 	}
+}
+
+// checkHealthyDependencies fails when a required service_healthy dependency within a workload has no enabled
+// healthcheck test. It runs after the patch templates, which can rename services or change their healthchecks.
+func checkHealthyDependencies(composeProject *types.Project) error {
+	for _, serviceName := range slices.Sorted(maps.Keys(composeProject.Services)) {
+		service := composeProject.Services[serviceName]
+		workloadName := service.Annotations[compose.WorkloadNameAnnotation]
+		if workloadName == "" {
+			continue
+		}
+		for _, targetName := range slices.Sorted(maps.Keys(service.DependsOn)) {
+			target := composeProject.Services[targetName]
+			dependency := service.DependsOn[targetName]
+			if dependency.Condition != types.ServiceConditionHealthy || !dependency.Required || target.Annotations[compose.WorkloadNameAnnotation] != workloadName {
+				continue
+			}
+			if hc := target.HealthCheck; hc == nil || hc.Disable || len(hc.Test) == 0 || hc.Test[0] == "NONE" {
+				return fmt.Errorf("workload '%s': service '%s' waits for '%s' with ready '%s', but the generated service '%s' has no enabled healthcheck test, please provide one with an exec readinessProbe or a patch template",
+					workloadName, serviceName, targetName, score.ReadyHealthy, targetName)
+			}
+		}
+	}
+	return nil
 }
 
 // injectWaitService injects a service into the compose project which waits for all other services to be started,
