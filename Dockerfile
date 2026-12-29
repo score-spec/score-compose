@@ -1,4 +1,4 @@
-FROM dhi.io/golang:1.27.5-alpine3.24-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS builder
+FROM dhi.io/golang:1.27.5-alpine3.24-dev@sha256:8df0d582baf85aeaf6b51a8209d7d9d426ade63b62ca6c17c2ec0a3c1b239f68 AS builder
 
 ARG VERSION=0.0.0
 ARG GIT_COMMIT=unknown
